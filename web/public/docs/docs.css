@@ -1,0 +1,252 @@
+@import url("./fonts.css");
+
+/*
+  Palette mirrors web/src/index.css so /docs reads as part of the same chat app.
+  Ochre is not used here: it marks "not in the CV" in the chat itself.
+*/
+:root {
+  --paper: #e2e5e9;
+  --paper-lit: #eef0f3;
+  --paper-shade: #d6dade;
+  --sheet: #f7f8f9;
+  --field: #fdfdfe;
+  --ink: #141b27;
+  --ink-soft: #465063;
+  --ink-muted: #5b6477;
+  --line: #cdd2d9;
+  --line-strong: #b1b8c3;
+  --steel: #23466f;
+  --steel-deep: #193454;
+  --steel-wash: #dfe6ef;
+  --steel-mist: #ebf0f5;
+  --font-display: "Hanken Grotesk Variable", sans-serif;
+  --font-sans: "Hanken Grotesk Variable", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(120% 90% at 0% 0%, var(--paper-lit) 0%, transparent 55%),
+    linear-gradient(160deg, transparent 40%, var(--paper-shade) 100%);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "kern", "liga";
+}
+
+:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 2px;
+}
+
+a {
+  color: var(--steel);
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  color: var(--steel-deep);
+}
+
+.page {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 4rem;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.topbar__nav {
+  display: flex;
+  gap: 1.25rem;
+  font-size: 0.9375rem;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 0.8125rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  color: var(--ink);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+h1 {
+  margin: 0.5rem 0 0;
+  font-size: clamp(2rem, 1.5rem + 2vw, 2.75rem);
+  font-weight: 700;
+}
+
+h2 {
+  margin: 3rem 0 0.75rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+  font-size: 1.5rem;
+  font-weight: 650;
+}
+
+h3 {
+  margin: 1.75rem 0 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+
+p,
+ul,
+ol {
+  margin: 0.75rem 0;
+}
+
+ul,
+ol {
+  padding-left: 1.25rem;
+}
+
+li + li {
+  margin-top: 0.35rem;
+}
+
+.lead {
+  font-size: 1.125rem;
+  color: var(--ink-soft);
+  max-width: 40rem;
+}
+
+.panel {
+  margin: 1.25rem 0;
+  padding: 1.25rem 1.375rem;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 0 rgb(20 27 39 / 0.04);
+}
+
+.panel--steel {
+  background: var(--steel-mist);
+  border-color: var(--line-strong);
+}
+
+.panel > :first-child {
+  margin-top: 0;
+}
+
+.panel > :last-child {
+  margin-bottom: 0;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  padding: 0.1em 0.35em;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+  overflow-wrap: anywhere;
+}
+
+pre {
+  margin: 0.75rem 0 1rem;
+  padding: 1rem 1.125rem;
+  overflow-x: auto;
+  background: var(--ink);
+  color: #e6ebf2;
+  border-radius: 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+pre code {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font-size: inherit;
+  overflow-wrap: normal;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  margin: 0.75rem 0 1rem;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+th,
+td {
+  padding: 0.6rem 0.85rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+
+th {
+  font-weight: 650;
+  color: var(--ink-soft);
+  background: var(--steel-mist);
+}
+
+tr:last-child td {
+  border-bottom: 0;
+}
+
+.quickstart ol {
+  padding-left: 1.25rem;
+}
+
+.tabs-note {
+  font-size: 0.9375rem;
+  color: var(--ink-muted);
+}
+
+.footer {
+  margin-top: 3rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.9375rem;
+  color: var(--ink-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

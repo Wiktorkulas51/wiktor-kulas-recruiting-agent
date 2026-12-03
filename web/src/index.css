@@ -1,0 +1,158 @@
+@import "tailwindcss";
+@import "@fontsource-variable/hanken-grotesk/wght.css";
+
+/*
+  Neutral chat canvas with one accent: the forest green of the WK mark.
+  Ochre carries a single meaning: "this is not in the CV".
+  Dark values override the same tokens under prefers-color-scheme.
+*/
+@theme {
+  --color-canvas: #f6f7f6;
+  --color-surface: #ffffff;
+  --color-bubble: #eceeed;
+  --color-ink: #161b19;
+  --color-ink-soft: #4a5550;
+  --color-ink-muted: #646e69;
+  --color-line: #e1e4e2;
+  --color-line-strong: #c8cdca;
+  --color-hover: #eef0ef;
+  --color-brand: #1f5a45;
+  --color-brand-hover: #17473a;
+  --color-brand-ink: #fbfcfa;
+  --color-brand-wash: #e2ede8;
+  --color-ochre-ink: #7a4d0c;
+  --color-ochre-line: #e3c68f;
+  --color-ochre-wash: #f6ecd9;
+  --color-danger: #a3321f;
+  --color-danger-wash: #f8e6e1;
+  --color-danger-soft: rgb(163 50 31 / 0.16);
+  --color-tip: #1d2421;
+  --color-tip-ink: #f3f5f4;
+  --color-shade: rgb(22 27 25 / 0.07);
+  --color-shade-strong: rgb(22 27 25 / 0.13);
+
+  /* shadcn semantic names used by the 21st.dev components */
+  --color-background: var(--color-canvas);
+  --color-foreground: var(--color-ink);
+  --color-primary: var(--color-brand);
+  --color-primary-hover: var(--color-brand-hover);
+  --color-primary-foreground: var(--color-brand-ink);
+  --color-muted: var(--color-bubble);
+  --color-muted-foreground: var(--color-ink-muted);
+  --color-accent: var(--color-hover);
+  --color-accent-foreground: var(--color-ink);
+  --color-border: var(--color-line);
+  --color-border-strong: var(--color-line-strong);
+  --color-input: var(--color-line-strong);
+  --color-ring: var(--color-brand);
+  --color-ring-soft: rgb(31 90 69 / 0.18);
+
+  --font-sans: "Hanken Grotesk Variable", sans-serif;
+
+  --text-greeting: clamp(1.75rem, 1.5rem + 0.8vw, 2.125rem);
+  --text-answer: 1.0625rem;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-canvas: #121514;
+    --color-surface: #1b1f1d;
+    --color-bubble: #262c29;
+    --color-ink: #e7ebe9;
+    --color-ink-soft: #b2bbb6;
+    --color-ink-muted: #8e9893;
+    --color-line: #2a302d;
+    --color-line-strong: #3b433f;
+    --color-hover: #222826;
+    --color-brand: #7cc4a2;
+    --color-brand-hover: #98d3b7;
+    --color-brand-ink: #0e1914;
+    --color-brand-wash: #1d2c25;
+    --color-ochre-ink: #e8c682;
+    --color-ochre-line: #5c4a27;
+    --color-ochre-wash: #2c2517;
+    --color-danger: #f09a88;
+    --color-danger-wash: #36201b;
+    --color-danger-soft: rgb(240 154 136 / 0.2);
+    --color-tip: #e7ebe9;
+    --color-tip-ink: #121514;
+    --color-shade: rgb(0 0 0 / 0.3);
+    --color-shade-strong: rgb(0 0 0 / 0.45);
+    --color-ring-soft: rgb(124 196 162 / 0.22);
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    color-scheme: light dark;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    /* Soft light from above the column, so the canvas is not a flat sheet. */
+    background-color: var(--color-canvas);
+    background-image: radial-gradient(70% 50% at 50% -10%, var(--color-surface) 0%, transparent 70%);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "kern", "liga";
+  }
+
+  ::selection {
+    background: var(--color-brand-wash);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  label[for],
+  a[href] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+
+  .noscript {
+    max-width: 36rem;
+    margin: 3rem auto;
+    padding: 0 1.5rem;
+  }
+}
+
+/* Static CSS fallback when WebGL is unavailable, and soft fade for empty-state header accent. */
+.bg-shader-fallback {
+  background-color: var(--color-canvas);
+  background-image:
+    radial-gradient(65% 55% at 18% 20%, var(--color-brand-wash) 0%, transparent 72%),
+    radial-gradient(55% 50% at 84% 78%, var(--color-brand-wash) 0%, transparent 70%),
+    radial-gradient(70% 60% at 50% 0%, var(--color-surface) 0%, transparent 75%);
+}
+
+.mask-fade-bottom {
+  -webkit-mask-image: radial-gradient(75% 100% at 50% 0%, black 0%, rgb(0 0 0 / 0.45) 45%, transparent 100%);
+  mask-image: radial-gradient(75% 100% at 50% 0%, black 0%, rgb(0 0 0 / 0.45) 45%, transparent 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

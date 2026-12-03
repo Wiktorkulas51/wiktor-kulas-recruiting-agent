@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dokumentacja API, agent rekrutacyjny Wiktora Kulasa</title>
+    <meta name="description" content="Dokumentacja API i MCP agenta rekrutacyjnego Wiktora Kulasa: dostęp, przykłady, limity i kody błędów." />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#e2e5e9" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/docs/docs.css" />
+    <script src="/docs/docs.js" defer></script>
+  </head>
+  <body>
+    <main class="page">
+      <header class="topbar">
+        <p class="eyebrow">Dokumentacja dla rekruterów i programistów</p>
+        <nav class="topbar__nav" aria-label="Nawigacja dokumentacji">
+          <a href="/">Czat</a>
+          <a href="/openapi.json">OpenAPI</a>
+          <a href="/.well-known/agent.json">Karta agenta</a>
+        </nav>
+      </header>
+
+      <h1>Agent rekrutacyjny Wiktora Kulasa</h1>
+      <p class="lead">
+        Agent odpowiada na pytania o doświadczenie Wiktora Kulasa wyłącznie na podstawie zweryfikowanej bazy wiedzy z CV.
+        Gdy czegoś w niej nie ma, mówi wprost, że nie ma tej informacji, i kieruje pytanie do Wiktora.
+      </p>
+
+      <section class="panel panel--steel quickstart" aria-labelledby="quick-start">
+        <h2 id="quick-start">Quick start (EN)</h2>
+        <ol>
+          <li>Open the web chat at <code>{{APP_URL}}</code> and enter the access code you received.</li>
+          <li>For API access send <code>POST {{APP_URL}}/api/v1/chat</code> with header <code>Authorization: Bearer &lt;TOKEN&gt;</code> and body <code>{"message": "...", "history": []}</code>.</li>
+          <li>For MCP use <code>{{APP_URL}}/mcp</code> with the same header and the tool <code>ask_wiktor_agent</code>.</li>
+          <li>The agent answers only from verified facts. When it has no information, <code>grounded</code> is <code>false</code>.</li>
+          <li>Full OpenAPI spec: <code>{{APP_URL}}/openapi.json</code>.</li>
+        </ol>
+      </section>
+
+      <h2 id="dostep">Dostęp</h2>
+      <p>Dostęp działa na jednym tokenie, który dostajesz od autora. Tokenów nie ma w repozytorium ani na tej stronie.</p>
+      <ul>
+        <li><strong>Czat w przeglądarce:</strong> wpisz token jako kod dostępu na stronie czatu. Serwer ustawia ciasteczko sesji ważne 24 godziny.</li>
+        <li><strong>API i MCP:</strong> wyślij token w nagłówku <code>Authorization: Bearer &lt;TOKEN&gt;</code>.</li>
+        <li><strong>Wygaśnięcie:</strong> tokeny są nazwane i wygasają 31.12.2026. Odwołany token przestaje działać od razu we wszystkich trzech sposobach.</li>
+      </ul>
+
+      <h2 id="rest">REST: POST /api/v1/chat</h2>
+      <p>Zapytanie jest bezstanowe. Serwer nie przechowuje rozmów, więc historię przekazuje klient w polu <code>history</code>.</p>
+
+      <h3>Pola żądania</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Pole</th><th>Typ</th><th>Wymagane</th><th>Ograniczenia</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>message</code></td><td>string</td><td>tak</td><td>od 1 do 2000 znaków</td></tr>
+            <tr><td><code>history</code></td><td>tablica</td><td>nie</td><td>maks. 10 elementów; każdy ma <code>role</code> (<code>user</code> lub <code>assistant</code>) i <code>content</code> (string)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Łączny rozmiar <code>message</code> i <code>history</code> nie może przekroczyć 12 000 znaków.</p>
+
+      <h3>Odpowiedź 200</h3>
+      <pre><code>{
+  "answer": "...",
+  "grounded": true,
+  "language": "pl",
+  "usage": { "inputTokens": 512, "outputTokens": 180, "costUsd": 0.0012 },
+  "limits": { "remainingToday": 199 }
+}</code></pre>
+      <ul>
+        <li><code>answer</code>: odpowiedź tekstowa, najwyżej 700 tokenów.</li>
+        <li><code>grounded</code>: <code>true</code>, gdy odpowiedź oparta na CV; <code>false</code>, gdy agent nie ma informacji albo odmówił.</li>
+        <li><code>language</code>: język odpowiedzi (zwykle <code>pl</code> albo <code>en</code>), zgodny z pytaniem.</li>
+        <li><code>usage</code>: tokeny i koszt tego zapytania w USD.</li>
+        <li><code>limits.remainingToday</code>: ile zapytań zostało temu tokenowi w bieżącej dobie.</li>
+      </ul>
+      <p><code>grounded: false</code> nie jest błędem. Oznacza brak informacji w CV, a odpowiedź może brzmieć: „Nie mam tej informacji, zapytajcie Wiktora bezpośrednio”.</p>
+
+      <h3>Przykład: bash</h3>
+      <pre><code>curl -sS -X POST "{{APP_URL}}/api/v1/chat" \
+  -H "Authorization: Bearer $EVAL_TOKEN" \
+  -H "Content-Type: application/json; charset=utf-8" \
+  -d '{"message":"Jakie masz doświadczenie z Cloudflare?","history":[]}'</code></pre>
+
+      <h3>Przykład: PowerShell</h3>
+      <pre><code>$headers = @{ Authorization = "Bearer $env:EVAL_TOKEN" }
+$body = '{"message":"Jakie masz doświadczenie z Cloudflare?","history":[]}'
+Invoke-RestMethod -Uri "{{APP_URL}}/api/v1/chat" -Method Post -Headers $headers -ContentType "application/json; charset=utf-8" -Body ([System.Text.Encoding]::UTF8.GetBytes($body))</code></pre>
+
+      <h2 id="mcp">MCP: /mcp</h2>
+      <p>
+        Endpoint <code>{{APP_URL}}/mcp</code> działa w transporcie Streamable HTTP, bezstanowo, wyłącznie metodą POST.
+        Narzędzie: <code>ask_wiktor_agent</code> z parametrami <code>message</code> (wymagany) i <code>history</code> (opcjonalny, jak w REST).
+        Obowiązują te same tokeny i limity.
+      </p>
+
+      <h3>Konfiguracja: Claude Code</h3>
+      <pre><code>claude mcp add --transport http wiktor-agent {{APP_URL}}/mcp --header "Authorization: Bearer &lt;TOKEN&gt;"</code></pre>
+
+      <h3>Konfiguracja: plik JSON klienta MCP</h3>
+      <pre><code>{
+  "mcpServers": {
+    "wiktor-agent": {
+      "type": "http",
+      "url": "{{APP_URL}}/mcp",
+      "headers": { "Authorization": "Bearer &lt;TOKEN&gt;" }
+    }
+  }
+}</code></pre>
+
+      <h3>Wywołanie tools/call (JSON-RPC 2.0)</h3>
+      <pre><code>curl -sS -X POST "{{APP_URL}}/mcp" \
+  -H "Authorization: Bearer $EVAL_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ask_wiktor_agent","arguments":{"message":"Czy masz doświadczenie z AI?"}}}'</code></pre>
+      <p>
+        Wynik znajdziesz w <code>result.content[0].text</code> (tekst odpowiedzi) oraz w <code>result.structuredContent</code>
+        (pola <code>answer</code>, <code>grounded</code>, <code>language</code>, <code>usage</code>, <code>limits</code>).
+        Błąd wykonania narzędzia (walidacja argumentów, limit zapytań, wyczerpany budżet, błąd modelu) zwraca HTTP 200
+        z wynikiem JSON-RPC zawierającym <code>result.isError: true</code> oraz opis w <code>result.content[0].text</code>.
+        Błędy transportu i autoryzacji zwracają kod HTTP (400 dla nieobsługiwanej wersji <code>MCP-Protocol-Version</code>,
+        401 bez lub ze złym tokenem, 403 przy obcym <code>Origin</code>, 405 dla metod innych niż POST, 413 przy za dużym żądaniu).
+      </p>
+
+      <h2 id="limity">Limity</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Limit</th><th>Wartość</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Zapytania na token</td><td>10 na minutę, 200 na dobę</td></tr>
+            <tr><td>Budżet globalny</td><td>2 USD na dobę, 15 USD łącznie</td></tr>
+            <tr><td>Długość wiadomości</td><td>2000 znaków</td></tr>
+            <tr><td>Historia</td><td>maks. 10 wiadomości, łącznie z <code>message</code> maks. 12 000 znaków</td></tr>
+            <tr><td>Odpowiedź modelu</td><td>maks. 700 tokenów</td></tr>
+            <tr><td>Rozmiar ciała żądania</td><td>4 KB dla <code>/api/v1/session</code>, 32 KB dla <code>/api/v1/chat</code> i <code>/mcp</code></td></tr>
+            <tr><td>Nieudane logowania</td><td>5 na minutę z jednego adresu IP</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="kody-bledow">Kody błędów</h2>
+      <p>Każdy błąd ma format <code>{ "error": { "code": "...", "message": "..." } }</code>.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>HTTP</th><th>Kod</th><th>Kiedy</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>400</td><td><code>validation_error</code></td><td>Brak wiadomości, za długa wiadomość lub historia, zły format JSON, zła rola w historii.</td></tr>
+            <tr><td>401</td><td><code>unauthorized</code></td><td>Brak lub zły token; w czacie brak ważnej sesji albo zły kod dostępu.</td></tr>
+            <tr><td>403</td><td><code>forbidden</code></td><td>Niedozwolony nagłówek <code>Origin</code> na endpointcie <code>/mcp</code>.</td></tr>
+            <tr><td>404</td><td><code>not_found</code></td><td>Nieistniejąca ścieżka. Ścieżki administracyjne nie są publiczne.</td></tr>
+            <tr><td>405</td><td><code>method_not_allowed</code></td><td>Inna metoda niż POST na <code>/mcp</code> (nagłówek <code>Allow: POST</code>).</td></tr>
+            <tr><td>413</td><td><code>payload_too_large</code></td><td>Treść żądania przekracza dozwolony limit bajtów.</td></tr>
+            <tr><td>429</td><td><code>rate_limited</code></td><td>Przekroczono limit tokenu albo zbyt wiele nieudanych logowań. Nagłówek <code>Retry-After</code> podaje liczbę sekund.</td></tr>
+            <tr><td>502</td><td><code>upstream_error</code></td><td>Chwilowy błąd po stronie modelu. Szczegóły nie są zwracane; zapytanie można ponowić później.</td></tr>
+            <tr><td>503</td><td><code>budget_exhausted</code></td><td>Wyczerpany dzienny albo łączny budżet. Spróbuj następnego dnia.</td></tr>
+            <tr><td>503</td><td><code>service_unavailable</code></td><td>Usługa chwilowo niedostępna po stronie serwera.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Przy 429 poczekaj tyle sekund, ile podaje <code>Retry-After</code>, i dopiero wtedy ponów zapytanie. Limit modelu nie jest przekazywany jako 429, bo ten kod oznacza tutaj limit tej usługi.</p>
+
+      <h2 id="linki">Pliki techniczne</h2>
+      <ul>
+        <li><a href="/openapi.json">/openapi.json</a>: specyfikacja OpenAPI 3.1.</li>
+        <li><a href="/.well-known/agent.json">/.well-known/agent.json</a>: karta agenta z adresami REST i MCP.</li>
+        <li><a href="/api/v1/health">/api/v1/health</a>: sprawdzenie dostępności, zwraca <code>{"status":"ok"}</code>.</li>
+      </ul>
+
+      <footer class="footer">
+        <p>Pełny kontrakt API jest w pliku <code>docs/API.md</code> w repozytorium projektu.</p>
+      </footer>
+    </main>
+    <noscript>
+      <p>Przykłady pokazują adres <code>{{APP_URL}}</code>. Włącz JavaScript, żeby zobaczyć adres bieżącego wdrożenia.</p>
+    </noscript>
+  </body>
+</html>
