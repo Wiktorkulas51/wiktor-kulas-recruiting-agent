@@ -8,7 +8,7 @@ import {
   parseModelOutput,
 } from "./prompt";
 import { detectInjectionSuspect } from "./security";
-import type { ChatResponseBody, Env } from "./types";
+import type { ChatResponseBody, Env, RateLimitScope } from "./types";
 import { validateChatInput } from "./validation";
 
 // Fixed replies for stop reasons where the model's own text is not usable.
@@ -25,6 +25,7 @@ export type ChatServiceResult =
       status: 400 | 429 | 502 | 503;
       code: string;
       message: string;
+      scope?: RateLimitScope;
       retryAfterSeconds?: number;
     };
 
@@ -75,11 +76,16 @@ export async function handleChatRequest(params: {
 
   if (!reservation.allowed) {
     if (reservation.reason === "rate_limit") {
+      const message =
+        reservation.scope === "daily"
+          ? "Dzienny limit zapytań dla tego tokenu został wykorzystany."
+          : "Przekroczono limit zapytań. Spróbuj ponownie za chwilę.";
       return {
         ok: false,
         status: 429,
         code: "rate_limited",
-        message: "Przekroczono limit zapytań. Spróbuj ponownie za chwilę.",
+        message,
+        scope: reservation.scope,
         retryAfterSeconds: reservation.retryAfterSeconds,
       };
     }

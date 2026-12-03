@@ -228,6 +228,9 @@ describe("mkm-cv-agent Worker", () => {
     });
     expect(blocked.status).toBe(429);
     expect(Number(blocked.headers.get("Retry-After"))).toBeGreaterThanOrEqual(1);
+    const blockedBody = (await blocked.json()) as { error: { code: string; scope?: string } };
+    expect(blockedBody.error.code).toBe("rate_limited");
+    expect(blockedBody.error.scope).toBe("minute");
   });
 
   it("enforces login brute-force limit atomically across 10 parallel requests from one IP", async () => {
@@ -394,8 +397,41 @@ describe("mkm-cv-agent Worker", () => {
     });
     expect(limited.status).toBe(429);
     expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThanOrEqual(1);
-    const body = (await limited.json()) as { error: { code: string } };
+    const body = (await limited.json()) as { error: { code: string; scope?: string } };
     expect(body.error.code).toBe("rate_limited");
+    expect(body.error.scope).toBe("minute");
+  });
+
+  it("returns 429 with scope=daily and Retry-After when daily token limit is reached", async () => {
+    const id = env.GUARD.idFromName("global-guard");
+    const stub = env.GUARD.get(id);
+    const today = new Date().toISOString().slice(0, 10);
+    const olderThanMinuteMs = Date.now() - 5 * 60 * 1000;
+
+    await runInDurableObject(stub, async (_instance, state) => {
+      for (let i = 0; i < 200; i++) {
+        state.storage.sql.exec(
+          "INSERT INTO token_requests (label, ts_ms, day) VALUES (?, ?, ?)",
+          "test-valid",
+          olderThanMinuteMs,
+          today
+        );
+      }
+    });
+
+    const limited = await SELF.fetch("https://example.com/api/v1/chat", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${VALID_TOKEN}`,
+      },
+      body: JSON.stringify({ message: "Pytanie 201" }),
+    });
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThanOrEqual(1);
+    const body = (await limited.json()) as { error: { code: string; scope?: string } };
+    expect(body.error.code).toBe("rate_limited");
+    expect(body.error.scope).toBe("daily");
   });
 
   it("returns 503 budget_exhausted when global daily budget is reached", async () => {

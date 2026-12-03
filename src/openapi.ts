@@ -35,6 +35,11 @@ export function buildOpenApiSpec(origin: string) {
               properties: {
                 code: { type: "string" },
                 message: { type: "string" },
+                scope: {
+                  type: "string",
+                  enum: ["minute", "daily"],
+                  description: "Zakres przekroczonego limitu przy HTTP 429.",
+                },
               },
             },
           },
@@ -187,7 +192,8 @@ export function buildOpenApiSpec(origin: string) {
               },
             },
             "429": {
-              description: "Zbyt wiele nieudanych prób logowania",
+              description:
+                "Zbyt wiele nieudanych prób logowania (nagłówek Retry-After, error.scope: minute)",
               content: {
                 "application/json": {
                   schema: { $ref: "#/components/schemas/ErrorResponse" },
@@ -258,7 +264,8 @@ export function buildOpenApiSpec(origin: string) {
               },
             },
             "429": {
-              description: "Przekroczono limit zapytań (nagłówek Retry-After)",
+              description:
+                "Przekroczono limit zapytań (nagłówek Retry-After, error.scope: minute albo daily)",
               content: {
                 "application/json": {
                   schema: { $ref: "#/components/schemas/ErrorResponse" },

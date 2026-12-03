@@ -17,7 +17,7 @@ import { readJsonBodyWithLimit } from "./http";
 import { handleMcpPost, SUPPORTED_MCP_PROTOCOL_VERSIONS } from "./mcp";
 import { buildOpenApiSpec } from "./openapi";
 import { securityHeadersMiddleware } from "./security";
-import type { ApiErrorBody, AuthResult, Env } from "./types";
+import type { ApiErrorBody, AuthResult, Env, RateLimitScope } from "./types";
 
 export { Guard } from "./guard";
 
@@ -29,9 +29,12 @@ function apiError(
   c: Context<{ Bindings: Env }>,
   status: 400 | 401 | 403 | 404 | 405 | 413 | 429 | 502 | 503,
   code: string,
-  message: string
+  message: string,
+  scope?: RateLimitScope
 ) {
-  const body: ApiErrorBody = { error: { code, message } };
+  const body: ApiErrorBody = scope
+    ? { error: { code, message, scope } }
+    : { error: { code, message } };
   return c.json(body, status);
 }
 
@@ -81,7 +84,8 @@ app.post("/api/v1/session", async (c) => {
       c,
       429,
       "rate_limited",
-      "Zbyt wiele nieudanych prób logowania. Spróbuj ponownie za minutę."
+      "Zbyt wiele nieudanych prób logowania. Spróbuj ponownie za minutę.",
+      "minute"
     );
   }
 
@@ -159,7 +163,7 @@ app.post("/api/v1/chat", async (c) => {
     if (result.status === 429 && result.retryAfterSeconds !== undefined) {
       c.header("Retry-After", String(result.retryAfterSeconds));
     }
-    return apiError(c, result.status, result.code, result.message);
+    return apiError(c, result.status, result.code, result.message, result.scope);
   }
 
   return c.json(result.data, 200);

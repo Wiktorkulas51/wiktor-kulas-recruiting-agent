@@ -7,7 +7,18 @@ import { TextShimmer } from "@/components/ui/text-shimmer"
 import { Toaster, type ToastData } from "@/components/ui/toast"
 import { IconButton, Tooltip } from "@/components/ui/tooltip"
 import { AgentMark, CheckIcon, CopyIcon, MissingInCvIcon, SendIcon, StopIcon } from "@/components/icons"
-import { api, errorCode, MAX_HISTORY, MAX_MESSAGE, readAnswer } from "@/lib/api"
+import {
+  api,
+  errorCode,
+  errorScope,
+  formatCountdown,
+  formatResetTime,
+  isDailyLimit,
+  MAX_HISTORY,
+  MAX_MESSAGE,
+  readAnswer,
+  type RateLimitScope,
+} from "@/lib/api"
 import { toApiHistory, type StoredMessage } from "@/lib/history"
 import { createMessageId } from "@/lib/history-state"
 import { AnswerText } from "@/lib/render-answer"
@@ -18,12 +29,22 @@ type Item =
   | { kind: "assistant"; id: string; text: string; grounded: boolean }
   | { kind: "pending"; id: string }
 
-type Notice = { id: string; tone: "error" | "wait"; title: string; body?: string; retryText?: string }
+type Notice = {
+  id: string
+  tone: "error" | "wait"
+  title: string
+  body?: string
+  retryText?: string
+  actionKind?: "logout"
+}
+
+type CooldownState = { until: number; scope: RateLimitScope } | null
 
 type ChatPanelProps = {
   messages?: StoredMessage[]
-  cooldownUntil: number
-  onCooldown: (seconds: number) => void
+  cooldown: CooldownState
+  onCooldown: (seconds: number, scope: RateLimitScope) => void
+  onLogout: () => void
   onSessionExpired: () => void
   onBeginExchange: () => ((
     userMessage: Extract<StoredMessage, { kind: "user" }>,
@@ -46,8 +67,9 @@ const EMPTY_MESSAGES: StoredMessage[] = []
 
 export function ChatPanel({
   messages = EMPTY_MESSAGES,
-  cooldownUntil,
+  cooldown,
   onCooldown,
+  onLogout,
   onSessionExpired,
   onBeginExchange,
 }: ChatPanelProps) {
@@ -64,8 +86,11 @@ export function ChatPanel({
   const inFlightRef = useRef<{ userId: string; text: string } | null>(null)
   const reduceMotion = useReducedMotion()
 
+  const cooldownUntil = cooldown?.until ?? 0
   const secondsLeft = Math.max(0, Math.ceil((cooldownUntil - now) / 1000))
   const cooling = secondsLeft > 0
+  const dailyCooling = cooling && cooldown?.scope === "daily"
+  const resetTime = dailyCooling ? formatResetTime(cooldownUntil) : ""
 
   const focusComposer = () => document.getElementById("message")?.focus()
 
@@ -99,7 +124,9 @@ export function ChatPanel({
       const id = createMessageId()
       // One error at a time: a newer failure replaces the older toast.
       setNotices([{ ...entry, id }])
-      window.setTimeout(() => dismiss(id), lifetimeMs)
+      if (lifetimeMs > 0) {
+        window.setTimeout(() => dismiss(id), lifetimeMs)
+      }
     },
     [dismiss],
   )
@@ -211,11 +238,31 @@ export function ChatPanel({
     }
     if (status === 429) {
       const seconds = retryAfter || 60
-      onCooldown(seconds)
-      fail(
-        { tone: "wait", title: "Limit zapytań wykorzystany", body: "Limit odnowi się sam. Pytanie wyślesz ponownie, gdy licznik dojdzie do zera.", retryText: text },
-        seconds * 1000 + 400,
-      )
+      const scope: RateLimitScope = isDailyLimit(errorScope(data), seconds) ? "daily" : "minute"
+      const until = Date.now() + seconds * 1000
+      onCooldown(seconds, scope)
+      if (scope === "daily") {
+        const untilTime = formatResetTime(until)
+        fail(
+          {
+            tone: "wait",
+            title: `Dzienny limit tego kodu został wykorzystany. Odnowi się o ${untilTime}.`,
+            body: "Możesz zalogować się innym kodem.",
+            actionKind: "logout",
+          },
+          0,
+        )
+      } else {
+        fail(
+          {
+            tone: "wait",
+            title: "Limit zapytań wykorzystany",
+            body: "Limit odnowi się sam. Pytanie wyślesz ponownie, gdy licznik dojdzie do zera.",
+            retryText: text,
+          },
+          seconds * 1000 + 400,
+        )
+      }
       return
     }
     if (status === 503 && errorCode(data) === "budget_exhausted") {
@@ -240,13 +287,15 @@ export function ChatPanel({
   const length = value.length
   const tooLong = length > MAX_MESSAGE
   const empty = value.trim().length === 0
-  const mode: "stop-request" | "stop-reveal" | "cooling" | "send" = pending
+  const mode: SendMode = pending
     ? "stop-request"
     : revealingId
       ? "stop-reveal"
-      : cooling
-        ? "cooling"
-        : "send"
+      : dailyCooling
+        ? "daily-limit"
+        : cooling
+          ? "cooling"
+          : "send"
 
   function submit() {
     if (pending || cooling) return
@@ -267,15 +316,18 @@ export function ChatPanel({
     focusComposer()
   }
 
-  const retryLabel = cooling ? `Wyślij ponownie za ${secondsLeft} s` : "Wyślij ponownie"
+  const retryLabel = cooling ? `Wyślij ponownie za ${formatCountdown(secondsLeft)}` : "Wyślij ponownie"
   const toasts: ToastData[] = notices.map((entry) => ({
     id: entry.id,
     tone: entry.tone,
     title: entry.title,
     body: entry.body,
-    action: entry.retryText
-      ? { label: retryLabel, disabled: pending || cooling, onClick: () => void ask(entry.retryText!) }
-      : undefined,
+    action:
+      entry.actionKind === "logout"
+        ? { label: "Zaloguj się innym kodem", onClick: onLogout }
+        : entry.retryText
+          ? { label: retryLabel, disabled: pending || cooling, onClick: () => void ask(entry.retryText!) }
+          : undefined,
   }))
 
   const showCounter = length > COUNTER_FROM
@@ -324,14 +376,24 @@ export function ChatPanel({
                   {item.failed && (
                     <p className="flex items-center gap-2 pr-1 text-[0.8125rem] text-ink-muted">
                       Nie wysłano.
-                      <button
-                        type="button"
-                        disabled={pending || cooling}
-                        onClick={() => void ask(item.text)}
-                        className="rounded-[4px] font-semibold text-brand underline decoration-brand/35 underline-offset-4 hover:decoration-brand disabled:text-ink-muted disabled:no-underline"
-                      >
-                        {retryLabel}
-                      </button>
+                      {dailyCooling ? (
+                        <button
+                          type="button"
+                          onClick={onLogout}
+                          className="rounded-[4px] font-semibold text-brand underline decoration-brand/35 underline-offset-4 hover:decoration-brand"
+                        >
+                          Zaloguj się innym kodem
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={pending || cooling}
+                          onClick={() => void ask(item.text)}
+                          className="rounded-[4px] font-semibold text-brand underline decoration-brand/35 underline-offset-4 hover:decoration-brand disabled:text-ink-muted disabled:no-underline"
+                        >
+                          {retryLabel}
+                        </button>
+                      )}
                     </p>
                   )}
                 </MessageBody>
@@ -411,8 +473,9 @@ export function ChatPanel({
           </AnimatePresence>
           <SendButton
             mode={mode}
-            disabled={mode === "cooling" || (mode === "send" && (empty || tooLong))}
+            disabled={mode === "cooling" || mode === "daily-limit" || (mode === "send" && (empty || tooLong))}
             secondsLeft={secondsLeft}
+            resetTime={resetTime}
             onClick={onPrimary}
           />
         </PromptInput>
@@ -430,17 +493,19 @@ export function ChatPanel({
   )
 }
 
-type SendMode = "stop-request" | "stop-reveal" | "cooling" | "send"
+type SendMode = "stop-request" | "stop-reveal" | "daily-limit" | "cooling" | "send"
 
 function SendButton({
   mode,
   disabled,
   secondsLeft,
+  resetTime,
   onClick,
 }: {
   mode: SendMode
   disabled: boolean
   secondsLeft: number
+  resetTime: string
   onClick: () => void
 }) {
   const label =
@@ -448,10 +513,13 @@ function SendButton({
       ? "Zatrzymaj pytanie (Esc)"
       : mode === "stop-reveal"
         ? "Pokaż całą odpowiedź (Esc)"
-        : mode === "cooling"
-          ? `Limit zapytań, ponów za ${secondsLeft} s`
-          : "Wyślij (Enter)"
+        : mode === "daily-limit"
+          ? `Limit dzienny, odnowi się o ${resetTime}`
+          : mode === "cooling"
+            ? `Limit zapytań, ponów za ${formatCountdown(secondsLeft)}`
+            : "Wyślij (Enter)"
   const stopping = mode === "stop-request" || mode === "stop-reveal"
+  const countdownText = secondsLeft <= 60 ? String(secondsLeft) : formatCountdown(secondsLeft)
 
   return (
     <Tooltip content={label} side="top" align="end" labelOnly>
@@ -484,7 +552,9 @@ function SendButton({
             {stopping ? (
               <StopIcon className="size-5" />
             ) : mode === "cooling" ? (
-              <span className="text-[0.8125rem] font-semibold tabular-nums">{secondsLeft}</span>
+              <span className={cn("font-semibold tabular-nums", secondsLeft <= 60 ? "text-[0.8125rem]" : "text-[0.6875rem]")}>
+                {countdownText}
+              </span>
             ) : (
               <SendIcon className="size-[18px]" strokeWidth={2} />
             )}

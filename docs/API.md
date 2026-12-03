@@ -202,14 +202,14 @@ Format błędu:
 | 404 | `not_found` | Nieistniejąca ścieżka, w tym `/admin` i `/api/admin*` | |
 | 405 | `method_not_allowed` | Metoda inna niż POST na `/mcp` (dla uwierzytelnionego klienta) | `Allow: POST` |
 | 413 | `payload_too_large` | Ciało żądania przekracza limit (4 KB dla `/api/v1/session`, 32 KB dla `/api/v1/chat` i `/mcp`) | |
-| 429 | `rate_limited` | Przekroczono 10 zapytań na minutę albo 200 na dobę tokenu; przy logowaniu zbyt wiele nieudanych prób z IP | `Retry-After` (sekundy) |
+| 429 | `rate_limited` | Przekroczono 10 zapytań na minutę (`error.scope: "minute"`) albo 200 na dobę (`error.scope: "daily"`); przy logowaniu zbyt wiele nieudanych prób z IP (`error.scope: "minute"`) | `Retry-After` (sekundy) |
 | 502 | `upstream_error` | Błąd po stronie Anthropic (w tym ich własny limit, 5xx, błąd sieci). Szczegóły z API nie są zwracane | |
 | 503 | `budget_exhausted` | Wyczerpany dobowy (2 USD) albo łączny (15 USD) budżet | |
 | 503 | `service_unavailable` | Brak klucza modelu po stronie serwera albo brak `SESSION_SECRET` przy logowaniu | |
 
 Błąd `upstream_error` nie jest błędem klienta: można ponowić zapytanie później. Limit Anthropic nie jest przekazywany jako 429, bo 429 oznacza tu limit tego serwisu.
 
-Przy 429 klient powinien poczekać tyle sekund, ile wskazuje `Retry-After`, i dopiero potem ponowić zapytanie.
+Przy 429 odpowiedź zawiera nagłówek `Retry-After` oraz opcjonalne pole `error.scope` (`minute` albo `daily`), które pozwala odróżnić limit minutowy od dziennego. Klient powinien poczekać tyle sekund, ile wskazuje `Retry-After`, i dopiero potem ponowić zapytanie.
 
 ## Limity (podsumowanie)
 

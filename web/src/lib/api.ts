@@ -1,5 +1,14 @@
 // Transport for the recruitment agent API (contract in docs/PLAN.md).
 
+import type { RateLimitScope } from "./rate-limit"
+export {
+  errorScope,
+  formatCountdown,
+  formatResetTime,
+  isDailyLimit,
+  type RateLimitScope,
+} from "./rate-limit"
+
 export type ChatTurn = { role: "user" | "assistant"; content: string }
 
 export type ApiResult = {
@@ -72,11 +81,6 @@ export function readAnswer(data: unknown): { answer: string; grounded: boolean }
   return { answer, grounded: grounded !== false }
 }
 
-export function formatSeconds(total: number): string {
-  if (total < 60) return `${total} s`
-  return `${Math.ceil(total / 60)} min`
-}
-
 /* ---------- Demo mode: canned responses, no network ---------- */
 
 const DEMO_ANSWERS = [
@@ -112,9 +116,15 @@ function demoApi(method: string, path: string, body: unknown, signal?: AbortSign
 
 function demoResponse(method: string, path: string, body: unknown): ApiResult {
   const fields = (body || {}) as { accessCode?: string; message?: string }
-  const error = (status: number, code: string, message: string, retryAfter: number | null = null): ApiResult => ({
+  const error = (
+    status: number,
+    code: string,
+    message: string,
+    retryAfter: number | null = null,
+    scope?: RateLimitScope,
+  ): ApiResult => ({
     status,
-    data: { error: { code, message } },
+    data: { error: scope ? { code, message, scope } : { code, message } },
     retryAfter,
   })
 
@@ -122,14 +132,23 @@ function demoResponse(method: string, path: string, body: unknown): ApiResult {
     if (method === "DELETE") return { status: 204, data: null, retryAfter: null }
     const code = fields.accessCode || ""
     if (code === "zly") return error(401, "unauthorized", "Invalid access code")
-    if (code === "limit") return error(429, "rate_limited", "Too many attempts", 45)
+    if (code === "limit") return error(429, "rate_limited", "Too many attempts", 45, "minute")
     return { status: 200, data: { authenticated: true, label: "demo" }, retryAfter: null }
   }
 
   if (path === "/api/v1/chat") {
     const message = fields.message || ""
     if (/\b401\b/.test(message)) return error(401, "unauthorized", "Session expired")
-    if (/\b429\b/.test(message)) return error(429, "rate_limited", "Too many requests", 12)
+    if (/\b429d\b|limit dzienny/i.test(message)) {
+      return error(
+        429,
+        "rate_limited",
+        "Dzienny limit zapytań dla tego tokenu został wykorzystany.",
+        45293,
+        "daily",
+      )
+    }
+    if (/\b429\b/.test(message)) return error(429, "rate_limited", "Too many requests", 12, "minute")
     if (/\b503\b/.test(message)) return error(503, "budget_exhausted", "Budget exhausted")
     if (/\b400\b/.test(message)) return error(400, "invalid_request", "Validation failed")
     // \b does not treat "ć" as a word character, so match the word by whitespace and punctuation.

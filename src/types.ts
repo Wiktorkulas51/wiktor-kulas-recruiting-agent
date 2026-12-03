@@ -47,9 +47,12 @@ export interface ChatResponseBody {
   };
 }
 
+export type RateLimitScope = "minute" | "daily";
+
 export interface ApiErrorBody {
   error: {
     code: string;
     message: string;
+    scope?: RateLimitScope;
   };
 }

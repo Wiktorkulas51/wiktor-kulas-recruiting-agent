@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { LIMITS, roundUsd } from "./config";
-import type { Env } from "./types";
+import type { Env, RateLimitScope } from "./types";
 
 const STALE_RESERVATION_MS = 5 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
@@ -15,6 +15,7 @@ export type ReserveResult =
   | {
       allowed: false;
       reason: "rate_limit";
+      scope: RateLimitScope;
       retryAfterSeconds: number;
     }
   | {
@@ -149,6 +150,7 @@ export class Guard extends DurableObject<Env> {
         return {
           allowed: false,
           reason: "rate_limit",
+          scope: "minute",
           retryAfterSeconds,
         };
       }
@@ -165,6 +167,7 @@ export class Guard extends DurableObject<Env> {
         return {
           allowed: false,
           reason: "rate_limit",
+          scope: "daily",
           retryAfterSeconds: secondsUntilNextUtcDay(nowMs),
         };
       }

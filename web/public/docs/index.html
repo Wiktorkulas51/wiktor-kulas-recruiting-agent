@@ -160,14 +160,14 @@ Invoke-RestMethod -Uri "{{APP_URL}}/api/v1/chat" -Method Post -Headers $headers 
             <tr><td>404</td><td><code>not_found</code></td><td>Nieistniejąca ścieżka. Ścieżki administracyjne nie są publiczne.</td></tr>
             <tr><td>405</td><td><code>method_not_allowed</code></td><td>Inna metoda niż POST na <code>/mcp</code> (nagłówek <code>Allow: POST</code>).</td></tr>
             <tr><td>413</td><td><code>payload_too_large</code></td><td>Treść żądania przekracza dozwolony limit bajtów.</td></tr>
-            <tr><td>429</td><td><code>rate_limited</code></td><td>Przekroczono limit tokenu albo zbyt wiele nieudanych logowań. Nagłówek <code>Retry-After</code> podaje liczbę sekund.</td></tr>
+            <tr><td>429</td><td><code>rate_limited</code></td><td>Przekroczono limit minutowy (<code>error.scope: "minute"</code>) albo dzienny (<code>error.scope: "daily"</code>) tokenu, albo zbyt wiele nieudanych logowań. Nagłówek <code>Retry-After</code> podaje liczbę sekund.</td></tr>
             <tr><td>502</td><td><code>upstream_error</code></td><td>Chwilowy błąd po stronie modelu. Szczegóły nie są zwracane; zapytanie można ponowić później.</td></tr>
             <tr><td>503</td><td><code>budget_exhausted</code></td><td>Wyczerpany dzienny albo łączny budżet. Spróbuj następnego dnia.</td></tr>
             <tr><td>503</td><td><code>service_unavailable</code></td><td>Usługa chwilowo niedostępna po stronie serwera.</td></tr>
           </tbody>
         </table>
       </div>
-      <p>Przy 429 poczekaj tyle sekund, ile podaje <code>Retry-After</code>, i dopiero wtedy ponów zapytanie. Limit modelu nie jest przekazywany jako 429, bo ten kod oznacza tutaj limit tej usługi.</p>
+      <p>Przy 429 odpowiedź zawiera nagłówek <code>Retry-After</code> oraz pole <code>error.scope</code> (<code>minute</code> albo <code>daily</code>). Poczekaj tyle sekund, ile podaje <code>Retry-After</code>, i dopiero wtedy ponów zapytanie. Limit modelu nie jest przekazywany jako 429, bo ten kod oznacza tutaj limit tej usługi.</p>
 
       <h2 id="linki">Pliki techniczne</h2>
       <ul>

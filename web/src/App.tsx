@@ -4,7 +4,7 @@ import { AppHeader } from "@/components/app-header"
 import { LoginPanel } from "@/components/login-panel"
 import { ChatPanel } from "@/components/chat-panel"
 import { ChatSidebar } from "@/components/chat-sidebar"
-import { api, DEMO, errorCode, SESSION_FLAG, SESSION_LABEL_KEY } from "@/lib/api"
+import { api, DEMO, errorCode, SESSION_FLAG, SESSION_LABEL_KEY, type RateLimitScope } from "@/lib/api"
 import { clearHistoryMemory, getHistoryStorageKey, loadHistory, updateHistory, type HistoryStore, type StoredMessage } from "@/lib/history"
 import { appendExchange, createMessageId } from "@/lib/history-state"
 
@@ -25,7 +25,7 @@ export function App() {
   const sessionRef = useRef<AbortController | null>(null)
   const sessionLabelRef = useRef<string | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [cooldownUntil, setCooldownUntil] = useState(0)
+  const [cooldown, setCooldown] = useState<{ until: number; scope: RateLimitScope } | null>(null)
   const [loggingOut, setLoggingOut] = useState(false)
 
   const showView = useCallback((activeId: string | null, remount = true) => {
@@ -44,7 +44,7 @@ export function App() {
     showView(null)
     setLoginError(message)
     setSidebarOpen(false)
-    setCooldownUntil(0)
+    setCooldown(null)
     setHistoryStore(null)
     setRestoring(false)
   }, [showView])
@@ -261,8 +261,9 @@ export function App() {
                   ) : (
                     <ChatPanel
                       messages={activeConversation?.messages}
-                      cooldownUntil={cooldownUntil}
-                      onCooldown={(seconds) => setCooldownUntil(Date.now() + seconds * 1000)}
+                      cooldown={cooldown}
+                      onCooldown={(seconds, scope) => setCooldown({ until: Date.now() + seconds * 1000, scope })}
+                      onLogout={() => void logout()}
                       onSessionExpired={() => {
                         if (session && !session.signal.aborted) showLogin("Sesja wygasła. Wpisz kod dostępu ponownie.")
                       }}

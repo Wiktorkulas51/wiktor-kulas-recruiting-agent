@@ -6,7 +6,7 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "
 import { Tooltip } from "@/components/ui/tooltip"
 import { AgentMark, AlertIcon, ArrowRightIcon, ClockIcon, EyeIcon, EyeOffIcon } from "@/components/icons"
 import { Spinner } from "@/components/spinner"
-import { api, DEMO, readSessionLabel, SESSION_FLAG, SESSION_LABEL_KEY } from "@/lib/api"
+import { api, DEMO, formatCountdown, readSessionLabel, SESSION_FLAG, SESSION_LABEL_KEY } from "@/lib/api"
 
 // Adapted from 21st.dev Login Card (mohammadshehadeh / Hirael, id 28353):
 // https://21st.dev/@mohammadshehadeh/components/login-01
@@ -17,13 +17,6 @@ type LoginPanelProps = {
 }
 
 const EASE = [0.16, 1, 0.3, 1] as const
-
-function formatCountdown(totalSeconds: number): string {
-  if (totalSeconds < 60) return `${totalSeconds} s`
-  const mins = Math.floor(totalSeconds / 60)
-  const secs = totalSeconds % 60
-  return secs > 0 ? `${mins} min ${secs} s` : `${mins} min`
-}
 
 export function LoginPanel({ initialError, onLoggedIn }: LoginPanelProps) {
   const [code, setCode] = useState("")

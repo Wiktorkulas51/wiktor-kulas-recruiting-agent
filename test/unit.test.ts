@@ -8,6 +8,12 @@ import {
 import type { Env } from "../src/types";
 import { computeCostUsd, estimateMaxRequestCostUsd, LIMITS } from "../src/config";
 import { readJsonBodyWithLimit } from "../src/http";
+import {
+  errorScope,
+  formatCountdown,
+  formatResetTime,
+  isDailyLimit,
+} from "../web/src/lib/rate-limit";
 import { buildSystemPrompt, buildUserPrompt, parseModelOutput } from "../src/prompt";
 import { detectInjectionSuspect } from "../src/security";
 import { validateChatInput } from "../src/validation";
@@ -320,5 +326,37 @@ describe("readJsonBodyWithLimit", () => {
     });
     const res = await readJsonBodyWithLimit(req, 64);
     expect(res).toEqual({ ok: true, data: { ok: true } });
+  });
+});
+
+describe("web rate-limit formatting and classification", () => {
+  it("formats countdowns in seconds, minutes, and hours+minutes", () => {
+    expect(formatCountdown(12)).toBe("12 s");
+    expect(formatCountdown(60)).toBe("60 s");
+    expect(formatCountdown(61)).toBe("2 min");
+    expect(formatCountdown(180)).toBe("3 min");
+    expect(formatCountdown(3600)).toBe("60 min");
+    expect(formatCountdown(3601)).toBe("1 h 1 min");
+    expect(formatCountdown(45293)).toBe("12 h 35 min");
+  });
+
+  it("extracts valid rate-limit scope and falls back to null", () => {
+    expect(errorScope({ error: { code: "rate_limited", scope: "daily" } })).toBe("daily");
+    expect(errorScope({ error: { code: "rate_limited", scope: "minute" } })).toBe("minute");
+    expect(errorScope({ error: { code: "rate_limited", scope: "other" } })).toBeNull();
+    expect(errorScope(null)).toBeNull();
+  });
+
+  it("detects daily limit by scope or Retry-After > 300 s", () => {
+    expect(isDailyLimit("daily", 10)).toBe(true);
+    expect(isDailyLimit("minute", 45)).toBe(false);
+    expect(isDailyLimit("minute", 300)).toBe(false);
+    expect(isDailyLimit(null, 301)).toBe(true);
+    expect(isDailyLimit(null, 45293)).toBe(true);
+  });
+
+  it("formats local HH:MM reset time with zero padding", () => {
+    const sample = new Date(2026, 11, 3, 1, 5, 0).getTime();
+    expect(formatResetTime(sample)).toBe("01:05");
   });
 });
